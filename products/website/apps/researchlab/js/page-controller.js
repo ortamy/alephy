@@ -1400,13 +1400,11 @@ var ARCH_AGENT_ICONS = {
     // Карта утрат — аккордеон §4.8: строка-hairline, раскрытие с утраченным и примером.
     var lossCards = (story.lossMap || []).map(function(layer, index) {
       var num = '0' + (index + 1);
-      var pct = parseInt(layer.percent, 10) || 0;
       return '<li><button type="button" class="manifest-loss-card" aria-expanded="false">' +
         '<span class="manifest-loss-card-head"><span class="manifest-loss-card-num">' + num + '</span>' +
-        '<span class="manifest-loss-card-percent">' + escapeHtml(layer.percent) + '</span></span>' +
+        '</span>' +
         '<span class="manifest-loss-card-title">' + escapeHtml(layer.title) + '</span>' +
         '<span class="manifest-loss-card-text">' + escapeHtml(layer.text) + '</span>' +
-        '<span class="manifest-loss-card-meter" aria-hidden="true"><span class="manifest-loss-card-fill" style="width:' + pct + '%"></span></span>' +
         '<span class="manifest-loss-card-chevron" aria-hidden="true">▾</span>' +
         '<span class="manifest-loss-card-detail" hidden>' +
           '<span class="manifest-loss-card-lost"><strong>Утрачено</strong>' + escapeHtml(layer.lost || '') + '</span>' +
@@ -1682,7 +1680,7 @@ var ARCH_AGENT_ICONS = {
         span: 'mn-cell--7', id: 'mn-cell-problem',
         body: '<div class="mn-prose mn-prose--cols">' + fullProse(problem.paragraphs) + '</div>' }) +
       '<section class="mn-cell mn-cell--5" id="mn-cell-loss" aria-labelledby="mn-cell-loss-title">' +
-      '<div class="mn-cell-head"><span class="mn-num">03</span><h2 class="mn-cell-title" id="mn-cell-loss-title">Карта утрат</h2><span class="mn-cell-hint">100% → 15%</span></div>' +
+      '<div class="mn-cell-head"><span class="mn-num">03</span><h2 class="mn-cell-title" id="mn-cell-loss-title">Карта утрат</h2><span class="mn-cell-hint">Модель проекта, не измерение</span></div>' +
       '<ol class="mn-loss-list" aria-label="Карта утрат">' + lossCards + '</ol></section>' +
 
       // АКТ II: МЕТОДОЛОГИЯ — 04 метод (7) + 05 история (5)
