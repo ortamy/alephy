@@ -3,7 +3,7 @@
   "meta": {
     "code": "he",
     "status": "draft",
-    "coverage": 0.03,
+    "coverage": 0.05,
     "note": "черновик: переведена обвязка сайта. RTL-аудит вёрстки не проведён. status=draft в locales/index.json отключает язык в переключателе"
   },
   "site": {
