@@ -815,12 +815,52 @@
         <a href="#tools">Инструменты</a>
       </nav>
       <p class="footer-slogan">Путь из тесноты в открытое пространство</p>
+      <section class="footer-support" aria-labelledby="support-title" id="support">
+        <h2 id="support-title">Поддержать Alephy</h2>
+        <p>Если исследование оказалось полезным, вы можете добровольно поддержать его развитие.</p>
+        <label for="support-address" class="support-network">SOL · сеть Solana</label>
+        <div class="support-address-row">
+          <textarea id="support-address" class="support-address" rows="2" readonly spellcheck="false" autocomplete="off" inputmode="none" aria-describedby="support-note">2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV</textarea>
+          <button id="support-copy" class="support-copy" type="button" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
+            Копировать адрес
+          </button>
+        </div>
+        <p id="support-note" class="support-note">Только SOL в сети Solana. Перед переводом проверьте сеть и адрес в своём кошельке. Поддержка не влияет на доступ к материалам.</p>
+        <p id="support-status" class="support-status" role="status" aria-live="polite"></p>
+      </section>
       <div class="footer-bottom"><span>© Alephy Research Lab</span></div>
     </div>
   </footer>
   <button class="back-to-top" id="backToTop" type="button" aria-label="Наверх">↑</button>
 
   <script>
+    // Добровольная поддержка: только копирование публичного адреса, без транзакций.
+    const supportAddress = document.querySelector('#support-address');
+    const supportCopy = document.querySelector('#support-copy');
+    const supportStatus = document.querySelector('#support-status');
+    if (supportAddress && supportCopy && supportStatus) {
+      supportCopy.hidden = false;
+      supportCopy.addEventListener('click', async () => {
+        let copied = false;
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(supportAddress.value);
+            copied = true;
+          }
+        } catch { /* Legacy or manual copy follows. */ }
+        if (!copied) {
+          supportAddress.focus();
+          supportAddress.select();
+          try { copied = document.execCommand('copy') === true; } catch { /* Keep selection. */ }
+          if (copied) supportCopy.focus();
+        }
+        supportStatus.textContent = copied
+          ? 'Адрес скопирован.'
+          : 'Адрес выделен. Скопируйте его вручную.';
+      });
+    }
+
     // Тема сайта: общий с Research Lab цикл white → beige → brown → dark.
     const themeButtons = [
       document.querySelector('#themeBtn'),
