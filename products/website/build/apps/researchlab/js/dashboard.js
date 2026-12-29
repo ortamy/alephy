@@ -102,88 +102,28 @@ const Dashboard = (function() {
     });
   }
 
-  /* ─── Быстрые вкладки разделов (зеркало сайдбара под шапкой) ───
-     Источник — отрендеренный #labSidebar: порядок и подписи наследуются,
-     role-гейтинг повторяет applyLabConfig (hiddenSectionsForGuests + админ-секция).
-     Фильтр сайдбара (nav-enhance) сознательно игнорируем: он транзиентный. */
-  function tabLabel(item) {
-    return String(item.textContent || '').replace(/\s+/g, ' ').trim();
-  }
-
-  /* Иконка вкладки: в живом сайдбаре lucide уже заменил <i> на svg и снял
-     data-lucide (защита от цикла), поэтому имя добываем из класса lucide-<name>. */
-  function tabIconName(item) {
-    var raw = item.querySelector('i[data-lucide]');
-    if (raw) return raw.getAttribute('data-lucide');
-    var svg = item.querySelector('svg.lucide');
-    if (!svg) return null;
-    var m = String(svg.getAttribute('class') || '').match(/lucide-([a-z0-9-]+)/);
-    return m ? m[1] : null;
-  }
-
-  function makeTab(item, withIcon) {
-    var tab = document.createElement('a');
-    tab.className = 'dashboard-tab';
-    tab.href = item.getAttribute('href');
-    var iconName = withIcon ? tabIconName(item) : null;
-    if (iconName) {
-      var i = document.createElement('i');
-      i.setAttribute('data-lucide', iconName);
-      i.className = 'lab-icon';
-      i.setAttribute('aria-hidden', 'true');
-      tab.appendChild(i);
-    }
-    tab.appendChild(document.createTextNode(tabLabel(item)));
-    return tab;
-  }
-
+  /* Четыре основные точки входа; полный каталог остаётся в сайдбаре. */
   function renderTabs(widgets) {
     var module = widgets.parentNode;
-    var sidebar = document.getElementById('labSidebar');
-    if (!module || !sidebar || module.querySelector('.dashboard-tabs')) return;
-
+    if (!module || module.querySelector('.dashboard-tabs')) return;
     var role = (window.AccessGate && window.AccessGate.getRole) ? window.AccessGate.getRole() : 'guest';
     var config = (window.AccessGate && window.AccessGate.getConfig) ? (window.AccessGate.getConfig() || {}) : {};
     var hiddenKeys = config.hiddenSectionsForGuests || [];
-
-    function available(item) {
-      var key = item.getAttribute('data-module');
-      return !(role !== 'admin' && key && hiddenKeys.indexOf(key) > -1);
-    }
-
+    var items = [
+      { route:'scripture-reader', icon:'book-open', title:'Читать текст', desc:'Открыть книги и свидетельства' },
+      { route:'root-dictionary', icon:'book-open-text', title:'Исследовать корень', desc:'Глифы, значения, связи' },
+      { route:'translation-comparator', icon:'git-compare-arrows', title:'Сравнить слои', desc:'Сопоставить переводы и оригиналы' },
+      { route:'researches', icon:'archive', title:'Открыть исследования', desc:'Материалы, аргументы, источники' }
+    ].filter(function(item) { return role === 'admin' || hiddenKeys.indexOf(item.route) === -1; });
     var nav = document.createElement('nav');
-    nav.className = 'dashboard-tabs';
-    nav.setAttribute('aria-label', 'Разделы лаборатории');
-    var strip = document.createElement('div');
-    strip.className = 'dashboard-tabs-strip';
-
-    Array.prototype.forEach.call(
-      sidebar.querySelectorAll('.sidebar-items > a.sidebar-item'),
-      function(item) {
-        if (!available(item)) return;
-        var tab = makeTab(item, true);
-        if (tab.getAttribute('href') === '#dashboard') tab.setAttribute('aria-current', 'page');
-        strip.appendChild(tab);
-      }
-    );
-
-    Array.prototype.forEach.call(sidebar.querySelectorAll('.sidebar-section'), function(section) {
-      if (section.id === 'sidebar-admin-section' && role !== 'admin') return;
-      var label = section.querySelector('.sidebar-section-header span');
-      var items = section.querySelectorAll('.sidebar-section-content > a.sidebar-item');
-      if (!label || !items.length) return;
-      var kicker = document.createElement('span');
-      kicker.className = 'dashboard-tabs-group';
-      kicker.textContent = label.textContent.trim();
-      strip.appendChild(kicker);
-      Array.prototype.forEach.call(items, function(item) {
-        if (!available(item)) return;
-        strip.appendChild(makeTab(item, false));
-      });
-    });
-
-    nav.appendChild(strip);
+    nav.className = 'dashboard-tabs dashboard-start';
+    nav.setAttribute('aria-label', 'Начать исследование');
+    nav.innerHTML = '<div class="dashboard-start-heading"><div><p class="dashboard-start-kicker">Лаборатория · быстрый вход</p><h2>С чего начнём?</h2></div><a href="#methodology" class="dashboard-start-method">Методология →</a></div>' +
+      '<div class="dashboard-start-grid">' + items.map(function(item) {
+        return '<a class="dashboard-start-card" href="#' + item.route + '"><i data-lucide="' + item.icon + '" class="lab-icon" aria-hidden="true"></i><span><strong>' + item.title + '</strong><small>' + item.desc + '</small></span><span aria-hidden="true">→</span></a>';
+      }).join('') + '</div><p class="dashboard-start-note">Факт, интерпретация и гипотеза — разные уровни утверждений. Проверяйте источники и контекст, прежде чем делать вывод.</p>';
     module.insertBefore(nav, widgets);
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
   }
 
   function init() {

@@ -364,3 +364,10 @@ html { scroll-padding-top: 88px; }
 [data-theme="white"] .bento-cell--ink .waitlist-status,
 [data-theme="white"] .bento-cell--ink .method-lead { color: #d8c8b0; }
 
+
+/* Research-first entry: numbered textual sequence, not a quantitative chart. */
+.loss-compact { counter-reset: layer; gap: 0; }
+.loss-compact li { counter-increment: layer; grid-template-columns: 2rem minmax(0,1fr); gap: var(--space-2,8px); align-items: center; padding: var(--space-3,12px) 0; border-bottom: 1px solid var(--border-light,var(--line)); }
+.loss-compact li::before { content: counter(layer, decimal-leading-zero); color: var(--gold-deep,var(--gold)); font-family: var(--sans); font-size: .78rem; font-weight: 600; }
+.loss-model-note { margin: var(--space-3,12px) 0 0; color: var(--chocolate); font-size: .8rem; line-height: 1.5; }
+.loss-full-card--lead { display: block; }
