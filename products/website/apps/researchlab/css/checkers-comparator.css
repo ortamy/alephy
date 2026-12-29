@@ -96,6 +96,26 @@
   font-size: var(--text-xs);
 }
 
+/* Evidence status uses the shared Modern Manuscript surface and text tokens. */
+.tc-evidence-chip {
+  align-self: flex-start;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+}
+
+.tc-source-caveat {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-read);
+  overflow-wrap: anywhere;
+}
+
 .tc-text {
   min-height: 76px;
   margin: 0;
@@ -206,13 +226,14 @@
   font-size: var(--ui-10);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .tc-row-type.is-critical { color: var(--red-text); }
 .tc-row-type.is-partial { color: var(--gold-text); }
 
-/* ===== БАРЫ СТАТИСТИКИ (три тонких полосы, % mono справа) ===== */
+/* ===== ПОКРЫТИЕ ПРИМЕРА (число карточек, не совпадение текста) ===== */
 .tc-stats { margin-top: var(--space-4); }
 
 .tc-stats-title {
@@ -252,9 +273,9 @@
   transition: width 200ms cubic-bezier(.2, .7, .2, 1);
 }
 
-.tc-bar-fill.is-match { background: var(--accent-gold); }
-.tc-bar-fill.is-diverge { background: var(--red-text); }
-.tc-bar-fill.is-missing { background: var(--text-secondary); }
+.tc-bar-fill.is-illustrative { background: var(--accent-gold); }
+.tc-bar-fill.is-unavailable { background: var(--text-secondary); }
+.tc-bar-fill.is-verified { background: var(--text-primary); }
 
 .tc-bar-value {
   color: var(--text-primary);

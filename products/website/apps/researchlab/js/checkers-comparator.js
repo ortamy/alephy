@@ -1,26 +1,21 @@
 /**
  * checkers-comparator.js — Компаратор переводов (#translation-comparator).
  * Канон: панель ввода → секции слоёв (иврит / древние / современные) →
- * аналитика расхождений (hairline-строки + три тонких бара статистики).
- * Маркер расхождения — красное подчёркивание слова с тултипом типа (§6).
+ * заметки исследователя и обзор покрытия демонстрационного корпуса.
+ * Тексты без паспорта источника не являются проверенными свидетельствами.
  */
 
 const TransComp = (function() {
   'use strict';
 
   var PAGE_PATH = 'pages/translation-comparator.html';
-  var STATE_PATH = 'data/witnesses.json';
 
   // Демонстрационный корпус стиха (слои ТМ / древние / современные).
   const DATA = {
     'Берешит 1:1': {
       tm: 'בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ',
       lxx: 'Ἐν ἀρχῇ ἐποίησεν ὁ θεὸς τὸν οὐρανὸν καὶ τὴν γῆν',
-      synodal: 'В начале сотворил Бог небо и землю.',
-      sourceWitness: {
-        qumran: 'בְּרֵאשִׁית בָּרָא אֱלֹהִים אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ',
-        samaritan: 'בְּרֵאשִׁית בָּרָא אֱלֹהִם אֵת הַשָּׁמַיִם וְאֵת הָאָרֶץ'
-      }
+      synodal: 'В начале сотворил Бог небо и землю.'
     },
     'Берешит 1:2': {
       tm: 'וְהָאָרֶץ הָיְתָה תֹהוּ וָבֹהוּ וְחֹשֶׁךְ עַל־פְּנֵי תְהוֹם וְרוּחַ אֱלֹהִים מְרַחֶפֶת עַל־פְּנֵי הַמָּיִם',
@@ -64,12 +59,12 @@ const TransComp = (function() {
     }
   };
 
-  /* Реестр слоёв: секция → карточки. comparable — слой сравнивается с ТМ пословно. */
+  /* Реестр возможных слоёв. Наличие карточки не доказывает наличие свидетеля. */
   var SECTIONS = [
     { key: 'hebrew', layers: [
-      { key: 'tm', value: 'tm', name: 'Масоретский текст', code: 'TM', note: 'квадратное письмо, огласовки', hebrew: true, comparable: true },
-      { key: 'qumran', value: 'qumran', name: 'Кумранский свиток', code: 'TM', note: 'кумранское чтение, без огласовок', hebrew: true, comparable: true, witness: true },
-      { key: 'samaritan', value: 'samaritan', name: 'Самаритянское Пятикнижие', code: 'hbo', note: 'палео-письмо', paleo: true, comparable: true, witness: true }
+      { key: 'tm', value: 'tm', name: 'Масоретский текст', code: 'TM', note: 'квадратное письмо, огласовки', hebrew: true },
+      { key: 'qumran', value: 'qumran', name: 'Кумранский свиток', code: 'DSS', note: 'рукописный свидетель', hebrew: true, witness: true },
+      { key: 'samaritan', value: 'samaritan', name: 'Самаритянское Пятикнижие', code: 'SP', note: 'самаритянская текстовая традиция', rtl: true, witness: true }
     ] },
     { key: 'ancient', layers: [
       { key: 'lxx', value: 'lxx', name: 'Септуагинта (LXX)', code: 'grc', note: 'греческий слой' },
@@ -81,9 +76,6 @@ const TransComp = (function() {
       { key: 'modern', value: 'modern', name: 'Современный русский', code: 'рус', note: 'современный слой' }
     ] }
   ];
-
-  var DIVERGENCE_LABEL = { critical: 'Расходится', partial: 'Частично', minor: 'Совпадает' };
-  var DIVERGENCE_TONE = { critical: 'is-critical', partial: 'is-partial', minor: '' };
 
   var state = { verse: null, entry: null, witness: null };
   var witnesses = null;
@@ -112,10 +104,15 @@ const TransComp = (function() {
     status.className = 'lab-status' + (stateName ? ' is-' + stateName : '');
   }
 
-  function layerValue(layer, entry) {
-    if (!entry) return '';
-    if (layer.witness) return (entry.sourceWitness && entry.sourceWitness[layer.value]) || '';
-    return entry[layer.value] || '';
+  // Только три встроенных примера; данные заметок не служат транскрипцией
+  // свидетеля. Нельзя копировать ТМ в отсутствующий слой или принимать
+  // неподтверждённое кодом значение sourceWitness за источник.
+  function layerEvidence(layer, entry) {
+    var value = entry && !layer.witness && typeof entry[layer.value] === 'string'
+      ? entry[layer.value].trim() : '';
+    return value
+      ? { status: 'illustrative', text: value }
+      : { status: 'unavailable', text: '' };
   }
 
   function loadWitnesses() {
@@ -132,7 +129,8 @@ const TransComp = (function() {
       })
       .catch(function(error) {
         loadPromise = null;
-        witnesses = [];
+        // Сбой сети не доказывает отсутствие записей. Другой запрос может повторить.
+        witnesses = null;
         throw error;
       });
     return loadPromise;
@@ -147,216 +145,112 @@ const TransComp = (function() {
     return null;
   }
 
-  // ===== СЛОВА И МАРКЕРЫ РАСХОЖДЕНИЙ =====
-  function words(value) {
-    return String(value || '').trim().split(/\s+/).filter(Boolean);
-  }
-
-  function normalizeWord(word) {
-    return String(word || '')
-      .replace(/[\u0591-\u05C7]/g, '')
-      .replace(/[.,;:!?()\[\]{}"'׳״־—-]/g, '');
-  }
-
-  var WORD_TONE = {
-    diff: { key: 'lab.comparator.typeDiverge', label: 'Расхождение', className: 'tc-word tc-word-diverge' },
-    minor: { key: 'lab.comparator.typeMinorWord', label: 'Частичное совпадение', className: 'tc-word tc-word-minor' },
-    missing: { key: 'lab.comparator.typeMissingWord', label: 'Отсутствует', className: 'tc-word tc-word-missing' },
-    match: { key: 'lab.comparator.typeMatchWord', label: 'Совпадает', className: 'tc-word' }
-  };
-
-  /* Пословное сравнение слоя с ТМ: тултип слова несёт тип расхождения. */
-  function markedTextHtml(value, reference, fallback) {
-    var list = words(value);
-    if (!list.length) {
-      return '<span class="tc-word tc-word-missing">' + escHtml(fallback) + '</span>';
-    }
-    var refWords = words(reference);
-    var counts = { match: 0, diff: 0, minor: 0, missing: 0 };
-    var html = list.map(function(word, index) {
-      var tone = 'match';
-      if (index >= refWords.length) tone = 'missing';
-      else if (normalizeWord(word) !== normalizeWord(refWords[index])) {
-        tone = normalizeWord(word).length === normalizeWord(refWords[index]).length ? 'minor' : 'diff';
-      }
-      counts[tone] += 1;
-      var meta = WORD_TONE[tone];
-      return '<span class="' + meta.className + '" title="' + escHtml(t(meta.key, meta.label)) + '">' +
-        escHtml(word) + '</span>';
-    }).join(' ');
-
-    if (refWords.length > list.length) counts.missing += refWords.length - list.length;
-    return html;
-  }
-
-  function plainTextHtml(value, fallback) {
-    var list = words(value);
-    if (!list.length) {
-      return '<span class="tc-word tc-word-missing">' + escHtml(fallback) + '</span>';
-    }
-    return escHtml(String(value).trim());
-  }
-
-  function emptyLayerHtml() {
-    return '<div class="lab-empty lab-empty--inline">' +
-      '<span class="lab-empty-glyph" aria-hidden="true">𐤀</span>' +
-      '<p class="lab-empty-hint">' +
-      escHtml(t('lab.comparator.layerEmpty', 'Слой не загружен: добавьте данные в corpus')) +
-      '</p></div>';
-  }
-
-
-  // ===== КАРТОЧКИ И СЕКЦИИ =====
+  // ===== КАРТОЧКИ И ПОКРЫТИЕ =====
   function cardHtml(layer, entry) {
-    var value = layerValue(layer, entry);
-    var hasValue = words(value).length > 0;
-    var fallback = t('lab.comparator.layerEmpty', 'Слой не загружен: добавьте данные в corpus');
-    var textClass = 'tc-text' + (layer.hebrew ? ' tc-hebrew' : '') + (layer.paleo ? ' tc-paleo' : '');
-    var dirAttr = layer.hebrew || layer.paleo || layer.rtl ? ' dir="rtl"' : '';
-    var body;
+    var evidence = layerEvidence(layer, entry);
+    var illustrative = evidence.status === 'illustrative';
+    var textClass = 'tc-text' + (layer.hebrew ? ' tc-hebrew' : '');
+    var dirAttr = layer.hebrew || layer.rtl ? ' dir="rtl"' : '';
+    var status = illustrative
+      ? t('lab.comparator.sourceIllustrative', 'Пример · не верифицирован')
+      : t('lab.comparator.sourceUnavailable', 'Нет проверенных данных');
+    var caveat = illustrative
+      ? t('lab.comparator.provenanceIllustrative', 'Источник: демонстрационный корпус проекта. Издание и место в источнике не проверены; это не доказательство текстового расхождения.')
+      : t('lab.comparator.provenanceUnavailable', 'Источник или проверенная транскрипция не представлены. Это не означает отсутствия стиха в традиции.');
+    var body = illustrative
+      ? '<div class="' + textClass + '"' + dirAttr + '>' + escHtml(evidence.text) + '</div>'
+      : '<div class="lab-empty lab-empty--inline"><span class="lab-empty-glyph" aria-hidden="true">𐤀</span>' +
+        '<p class="lab-empty-hint">' + escHtml(t('lab.comparator.layerEmpty', 'Нет загруженного текста')) + '</p></div>';
 
-    if (!hasValue) {
-      body = emptyLayerHtml();
-    } else if (layer.comparable && layer.key !== 'tm') {
-      body = '<div class="' + textClass + '"' + dirAttr + '>' + markedTextHtml(value, entry.tm, fallback) + '</div>';
-    } else {
-      body = '<div class="' + textClass + '"' + dirAttr + '>' + plainTextHtml(value, fallback) + '</div>';
-    }
-
-    return '<article class="tc-source-card" data-layer="' + escHtml(layer.key) + '">' +
+    return '<article class="tc-source-card" data-layer="' + escHtml(layer.key) +
+      '" data-evidence-state="' + escHtml(evidence.status) + '">' +
       '<header class="tc-source-head">' +
       '<h3 class="tc-source-name">' + escHtml(layer.name) + '</h3>' +
       '<span class="tc-lang-chip">' + escHtml(layer.code) + '</span>' +
       '</header>' +
       '<p class="tc-source-note">' + escHtml(layer.note) + '</p>' +
+      '<span class="tc-evidence-chip">' + escHtml(status) + '</span>' +
       body +
-      '</article>';
-  }
-
-  /* Есть ли в слое хоть одно отклонение от эталона (для легенды и статистики). */
-  function hasMarkers(value, reference) {
-    var list = words(value);
-    var refWords = words(reference);
-    for (var i = 0; i < list.length; i++) {
-      if (i >= refWords.length) return true;
-      if (normalizeWord(list[i]) !== normalizeWord(refWords[i])) return true;
-    }
-    return refWords.length > list.length;
+      '<p class="tc-source-caveat">' + escHtml(caveat) + '</p></article>';
   }
 
   function renderSections(scope, entry) {
-    var stats = { match: 0, diverge: 0, missing: 0 };
-
+    var stats = { illustrative: 0, unavailable: 0, verified: 0 };
     SECTIONS.forEach(function(section) {
       var grid = scope.querySelector('[data-tc-grid="' + section.key + '"]');
       var counter = scope.querySelector('[data-tc-count="' + section.key + '"]');
-      if (counter) counter.textContent = String(section.layers.length);
-      if (!grid) return;
-
-      grid.innerHTML = section.layers.map(function(layer) { return cardHtml(layer, entry); }).join('');
-
-      var markers = false;
+      var available = 0;
       section.layers.forEach(function(layer) {
-        if (!layer.comparable) return;
-        var value = layerValue(layer, entry);
-        if (!words(value).length) {
-          if (section.key === 'hebrew') stats.missing += 1;
-          return;
-        }
-        if (layer.key === 'tm') {
-          if (section.key === 'hebrew') stats.match += 1;
-          return;
-        }
-        var diverges = hasMarkers(value, entry.tm);
-        if (diverges) markers = true;
-        if (section.key === 'hebrew') {
-          if (diverges) stats.diverge += 1;
-          else stats.match += 1;
-        }
+        var status = layerEvidence(layer, entry).status;
+        stats[status] += 1;
+        if (status !== 'unavailable') available += 1;
       });
-
-      // Легенда маркера — одной строкой, только если в секции есть расхождения.
+      // Показываем заполненные карточки, а не число заявленных свидетелей.
+      if (counter) counter.textContent = String(available) + '/' + String(section.layers.length);
+      if (grid) grid.innerHTML = section.layers.map(function(layer) {
+        return cardHtml(layer, entry);
+      }).join('');
+      // Без паспорта источника нет пословной верифицированной разметки.
       var legend = scope.querySelector('[data-tc-legend="' + section.key + '"]');
-      if (legend) legend.hidden = !markers;
+      if (legend) legend.hidden = true;
     });
-
     return stats;
   }
 
-
-  // ===== АНАЛИТИКА: СТРОКИ И БАРЫ =====
-  function typeLabel(key) {
-    if (key === 'critical') return t('lab.comparator.typeCritical', 'Расходится');
-    if (key === 'partial') return t('lab.comparator.typePartial', 'Частично');
-    return t('lab.comparator.typeMinor', 'Совпадает');
-  }
-
-  function divergenceRows(witness) {
+  // ===== ЗАМЕТКИ И ПОКРЫТИЕ, НЕ МЕТРИКА ИСТИННОСТИ =====
+  function researchNotes(witness) {
     if (!witness) return [];
-    var status = witness.divergence || 'minor';
-    var rows = [
-      { chip: 'LXX', text: witness.lxx_note || witness.lxx || '', type: status },
-      { chip: 'QUMRAN', text: witness.qumran_note || witness.qumran || '', type: status },
-      { chip: 'PESHITTA', text: witness.peshitta_note || witness.peshitta || '', type: status === 'minor' ? 'minor' : 'partial' }
-    ];
-    if (witness.paleo_analysis) {
-      rows.push({ chip: t('lab.comparator.paleoLayer', 'палео'), text: witness.paleo_analysis, type: 'partial', confidence: true });
-    }
-    return rows;
+    return [
+      { chip: 'LXX', text: witness.lxx_note },
+      { chip: 'QUMRAN', text: witness.qumran_note },
+      { chip: 'PESHITTA', text: witness.peshitta_note },
+      { chip: t('lab.comparator.paleoLayer', 'палео'), text: witness.paleo_analysis }
+    ].filter(function(row) { return typeof row.text === 'string' && row.text.trim(); });
   }
 
-  function renderAnalytics(scope, witness, stats) {
+  function renderAnalytics(scope, witness, stats, notesUnavailable) {
     var note = scope.querySelector('#tc-analysis-note');
     var badge = scope.querySelector('#tc-analysis-badge');
     var list = scope.querySelector('#tc-divergence-rows');
     var bars = scope.querySelector('#tc-bars');
+    var noNotes = notesUnavailable
+      ? t('lab.comparator.notesUnavailable', 'Не удалось загрузить исследовательские заметки. Попробуйте снова.')
+      : t('lab.comparator.noWitnessNotProof', 'В локальном наборе нет записи для этого стиха. Это не доказывает совпадение свидетелей.');
+    var notesLabel = t('lab.comparator.analysisUnverified', 'Непроверенные заметки');
 
     if (note) {
       note.textContent = witness
-        ? (witness.topic ? witness.topic + ' — ' : '') + (witness.note || '')
-        : t('lab.comparator.noWitness', 'Записей о текстуальных расхождениях для этого стиха нет.');
+        ? t('lab.comparator.analysisCaveat', 'Авторская исследовательская заметка из локального корпуса; издание, место и вывод не верифицированы. ') +
+          (witness.topic ? witness.topic + ' — ' : '') + (witness.note || '')
+        : noNotes;
     }
-
     if (badge) {
-      var badgeMeta = witness
-        ? { className: 'wb-badge ' + (witness.divergence === 'critical' ? 'is-error' : 'is-running'), label: typeLabel(witness.divergence) }
-        : { className: 'wb-badge is-done', label: typeLabel('minor') };
-      badge.className = badgeMeta.className;
-      badge.textContent = badgeMeta.label;
+      badge.className = 'wb-badge';
+      badge.textContent = witness ? notesLabel : t('lab.comparator.analysisNoData', 'Нет данных для вывода');
     }
-
     if (list) {
-      var rows = divergenceRows(witness);
-      if (!rows.length) {
-        rows = [{ chip: 'TM', text: t('lab.comparator.noWitness', 'Записей о текстуальных расхождениях для этого стиха нет.'), type: 'minor' }];
-      }
+      var rows = researchNotes(witness);
       list.innerHTML = rows.map(function(row) {
-        var tone = DIVERGENCE_TONE[row.type] || '';
-        var conf = row.confidence
-          ? '<span class="tc-lang-chip">' + escHtml(t('lab.comparator.confidence', 'интерпретация')) + '</span> '
-          : '';
         return '<li class="tc-row">' +
           '<span class="tc-layer-chip">' + escHtml(row.chip) + '</span>' +
           '<p class="tc-row-text">' + escHtml(row.text) + '</p>' +
-          '<span class="tc-row-type ' + tone + '">' + conf + escHtml(typeLabel(row.type)) + '</span>' +
-          '</li>';
+          '<span class="tc-row-type">' + escHtml(notesLabel) + '</span></li>';
       }).join('');
+      list.hidden = !rows.length;
     }
-
     if (bars) {
-      var total = stats.match + stats.diverge + stats.missing || 1;
+      var total = stats.illustrative + stats.unavailable + stats.verified;
       var definitions = [
-        { key: 'match', label: t('lab.comparator.barMatch', 'Совпадения'), value: stats.match },
-        { key: 'diverge', label: t('lab.comparator.barDiverge', 'Расхождения'), value: stats.diverge },
-        { key: 'missing', label: t('lab.comparator.barMissing', 'Отсутствуют'), value: stats.missing }
+        { key: 'illustrative', label: t('lab.comparator.coverageIllustrative', 'Примеры без проверки'), value: stats.illustrative },
+        { key: 'unavailable', label: t('lab.comparator.coverageUnavailable', 'Нет текста'), value: stats.unavailable },
+        { key: 'verified', label: t('lab.comparator.coverageVerified', 'Проверенные источники'), value: stats.verified }
       ];
       bars.innerHTML = definitions.map(function(bar) {
-        var share = Math.round((bar.value / total) * 100);
-        return '<div class="tc-bar-row">' +
+        return '<div class="tc-bar-row" data-coverage="' + bar.key + '">' +
           '<span class="tc-bar-label">' + escHtml(bar.label) + '</span>' +
-          '<span class="tc-bar"><span class="tc-bar-fill is-' + bar.key + '" style="width:' + share + '%"></span></span>' +
-          '<span class="tc-bar-value">' + share + '%</span>' +
-          '</div>';
+          '<span class="tc-bar"><span class="tc-bar-fill is-' + bar.key + '" style="width:' +
+          Math.round((bar.value / (total || 1)) * 100) + '%" aria-hidden="true"></span></span>' +
+          '<span class="tc-bar-value">' + bar.value + '/' + total + '</span></div>';
       }).join('');
     }
   }
@@ -374,7 +268,7 @@ const TransComp = (function() {
     return exact || partial;
   }
 
-  function renderVerse(scope, verseKey) {
+  function renderVerse(scope, verseKey, notesUnavailable) {
     var entry = DATA[verseKey];
     var results = scope.querySelector('#tc-results');
     var placeholder = scope.querySelector('#tc-placeholder');
@@ -383,7 +277,7 @@ const TransComp = (function() {
     state.entry = entry;
 
     var stats = renderSections(scope, entry);
-    renderAnalytics(scope, state.witness, stats);
+    renderAnalytics(scope, state.witness, stats, notesUnavailable);
 
     if (placeholder) placeholder.hidden = true;
     if (results) results.hidden = false;
@@ -412,30 +306,36 @@ const TransComp = (function() {
       return;
     }
 
-    var verseKey = findVerse(query);
-    if (!verseKey) {
-      var notFound = t('lab.comparator.notFound', 'Данные для «{ref}» пока не загружены. Примеры: Берешит 1:1, Шмот 20:2, Дварим 6:4.')
-        .replace('{ref}', raw);
-      setStatus(scope, notFound, 'error');
-      showEmpty(scope, notFound);
-      return;
-    }
-
-    var run = function() {
+    var demoVerse = findVerse(query);
+    var run = function(notesUnavailable) {
+      if (String(input.value || '').trim().toLowerCase() !== query) return;
+      var note = witnessFor(raw);
+      // Досье доступны по точной ссылке, даже если в демонстрационном
+      // корпусе нет текста. Заметку никогда не превращаем в транскрипцию.
+      var verseKey = demoVerse || (note && note.ref);
+      if (!verseKey) {
+        var notFound = notesUnavailable
+          ? t('lab.comparator.notesUnavailable', 'Не удалось загрузить исследовательские заметки. Попробуйте снова.')
+          : t('lab.comparator.notFound', 'Данные для «{ref}» пока не загружены. Примеры: Берешит 1:1, Шмот 20:2, Дварим 6:4.')
+            .replace('{ref}', raw);
+        setStatus(scope, notFound, 'error');
+        showEmpty(scope, notFound);
+        return;
+      }
       state.witness = witnessFor(verseKey);
-      renderVerse(scope, verseKey);
-      setStatus(scope, t('lab.comparator.found', 'Стих показан: ') + verseKey, 'success');
+      renderVerse(scope, verseKey, notesUnavailable === true);
+      setStatus(scope, (demoVerse
+        ? t('lab.comparator.foundIllustrative', 'Показан демонстрационный пример: ')
+        : t('lab.comparator.foundNote', 'Показана исследовательская заметка без проверенного текста: ')) +
+        verseKey, 'success');
     };
 
     setStatus(scope, '', '');
     if (witnesses) {
-      run();
+      run(false);
       return;
     }
-    loadWitnesses().then(run).catch(function() {
-      state.witness = null;
-      run();
-    });
+    loadWitnesses().then(function() { run(false); }).catch(function() { run(true); });
   }
 
   function clear(scope) {
